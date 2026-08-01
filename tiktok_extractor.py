@@ -226,13 +226,25 @@ def extract_video_script(video_url, openai_client=None):
             ydl.download([video_url])
             
         # 오디오 실제 파일명 매칭 (확장자 m4a 등)
+        original_audio_file = None
         for f in os.listdir('.'):
             if f.startswith(temp_audio_template):
-                audio_file = f
+                original_audio_file = f
                 break
                 
-        if not audio_file or not os.path.exists(audio_file):
+        if not original_audio_file or not os.path.exists(original_audio_file):
             raise FileNotFoundError("오디오 다운로드 파일 유실")
+            
+        # OpenAI Whisper API가 인식할 수 있는 확장자가 없으면 강제로 .m4a를 붙여 파일명 변경(Rename)
+        supported_exts = ['.flac', '.m4a', '.mp3', '.mp4', '.mpeg', '.mpga', '.oga', '.ogg', '.wav', '.webm']
+        _, file_ext = os.path.splitext(original_audio_file)
+        
+        if file_ext.lower() not in supported_exts:
+            audio_file = original_audio_file + ".m4a"
+            os.rename(original_audio_file, audio_file)
+            log(f"오디오 파일명 강제 조정: {original_audio_file} -> {audio_file}")
+        else:
+            audio_file = original_audio_file
             
         # Whisper API 호출
         log("오디오 파일 다운로드 완료. Whisper API에 음성 텍스트 변환 요청 중...")
