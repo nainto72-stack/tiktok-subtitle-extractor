@@ -213,7 +213,7 @@ def extract_video_script(video_url, openai_client=None):
     log("틱톡 내장 자막이 없어 오디오 추출 후 OpenAI Whisper STT 음성인식을 시작합니다...")
     temp_audio_template = f"temp_aud_{int(time.time())}"
     ydl_opts_audio = {
-        'format': 'm4a/bestaudio/best',
+        'format': 'ba[ext=m4a]/ba/bestaudio', # 가벼운 오디오 포맷 우선 다운로드하여 속도 대폭 향상
         'skip_download': False,
         'outtmpl': temp_audio_template,
         'quiet': True,
@@ -252,7 +252,9 @@ def extract_video_script(video_url, openai_client=None):
             transcript = openai_client.audio.transcriptions.create(
                 model="whisper-1",
                 file=audio,
-                language="ko"
+                language="ko",
+                temperature=0.0, # 이상 텍스트 반복 방지 및 높은 일관성 확보
+                prompt="이 영상은 틱톡 쇼핑 쇼츠 채널의 상품 소개 리뷰 대본입니다. 꿀템, 추천템, 제품 번호 등이 자연스럽게 나오도록 한글 받아쓰기를 완료해 주세요." # 한글 정확도 향상용 콘텍스트
             )
         script_text = transcript.text
         

@@ -50,11 +50,13 @@ def get_products():
 
 @app.post("/api/extract")
 def extract_subtitles(request: ExtractRequest):
-    """틱톡 영상들로부터 자막 추출 및 상품 분류 실행 API"""
+    """틱톡 영상들로부터 자막 추출 및 상품 분류 실행 API (병렬 처리 지원)"""
     if not request.urls:
         raise HTTPException(status_code=400, detail="동영상 URL 목록이 비어있습니다.")
         
     try:
+        import concurrent.futures
+        
         # 1. 인포크 상품 DB 동기화
         products = tiktok_extractor.get_inpock_products()
         
@@ -62,18 +64,12 @@ def extract_subtitles(request: ExtractRequest):
         openai_client = None
         if request.openai_key:
             openai_client = OpenAI(api_key=request.openai_key)
+            
+        target_urls = [url.strip() for url in request.urls[:request.limit] if url.strip()]
         
-        results = []
-        
-        # 3. 비디오별 순회 분석
-        # request.limit 개수만큼 슬라이싱
-        target_urls = request.urls[:request.limit]
-        for url in target_urls:
-            url = url.strip()
-            if not url:
-                continue
-                
-            tiktok_extractor.log(f"[API] 비디오 처리 시작: {url}")
+        # 개별 비디오 처리 태스크 정의
+        def process_video(url):
+            tiktok_extractor.log(f"[API] 비디오 처리 시작 (병렬): {url}")
             script_text = ""
             source_type = "Extraction Failed"
             matched_num = None
@@ -88,9 +84,6 @@ def extract_subtitles(request: ExtractRequest):
                 source_type = f"Error: {str(ex)}"
                 
             # 매칭 시도
-            # 틱톡 URL 내의 ID 및 비디오 정보 가상화 (매칭용)
-            # 여기서는 비디오 캡션 정보가 API 레벨에서 개별 요청 시 없을 수 있으므로
-            # 자막 텍스트 본문 내에서만 매칭 번호 패턴을 찾습니다.
             if script_text:
                 patterns = [
                     r'#(\d+)',
@@ -98,8 +91,8 @@ def extract_subtitles(request: ExtractRequest):
                     r'No\.?\s*(\d+)',
                     r'\b(\d{4})\b'
                 ]
+                import re
                 for pattern in patterns:
-                    import re
                     matches = re.findall(pattern, script_text, re.IGNORECASE)
                     if matches:
                         for num in matches:
@@ -114,7 +107,7 @@ def extract_subtitles(request: ExtractRequest):
                 product_title = products[matched_num]["original_title"]
                 product_url = products[matched_num]["url"]
                 
-            results.append({
+            return {
                 "url": url,
                 "script": script_text,
                 "source": source_type,
@@ -122,7 +115,13 @@ def extract_subtitles(request: ExtractRequest):
                 "product_num": matched_num,
                 "product_title": product_title,
                 "product_url": product_url
-            })
+            }
+            
+        # ThreadPoolExecutor를 이용해 최대 5개 스레드로 동시 실행
+        results = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
+            # map 함수를 사용하여 원래 URL 리스트 순서에 맞게 결과를 수집합니다.
+            results = list(executor.map(process_video, target_urls))
             
         return {
             "success": True,
