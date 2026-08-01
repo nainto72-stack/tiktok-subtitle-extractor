@@ -259,7 +259,7 @@ def extract_video_script(video_url, openai_client=None):
                 os.remove(audio_file)
             except:
                 pass
-        return "", "Subtitle Extraction Failed"
+        return "", f"STT Failed: {str(e)}"
 
 # 5. 비디오 및 상품 매칭 및 결과 저장
 def process_and_save(video, products, openai_client):

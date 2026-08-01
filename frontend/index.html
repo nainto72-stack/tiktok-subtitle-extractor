@@ -713,7 +713,7 @@
               ${hasMatched ? `<i class="fa-solid fa-check-double"></i> 상품매칭 완료` : `<i class="fa-solid fa-triangle-exclamation"></i> 매칭 실패`}
             </span>
           </div>
-          <div class="script-content" id="script_${idx}">${item.script || "(추출된 자막 텍스트가 없습니다. 음성이 없거나 OpenAI API키를 입력하고 다시 시도하세요.)"}</div>
+          <div class="script-content" id="script_${idx}">${item.script || `(추출된 자막 텍스트가 없습니다. 상세 정보: ${item.source})`}</div>
           <div class="card-actions">
             ${hasMatched ? `<button class="btn-action primary" onclick="window.open('${item.product_url}', '_blank')"><i class="fa-solid fa-shopping-bag"></i> 쇼핑몰 상품 보기</button>` : ''}
             <button class="btn-action" onclick="copyText('script_${idx}')"><i class="fa-regular fa-copy"></i> 자막 복사</button>
