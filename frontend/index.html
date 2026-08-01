@@ -585,6 +585,12 @@
     // 5초 주기로 서버 연결 감시
     setInterval(checkBackendConnection, 5000);
 
+    // 로드 시 로컬스토리지에서 OpenAI Key 가져와서 세팅
+    const savedKey = localStorage.getItem("openai_api_key");
+    if (savedKey) {
+      openaiKeyInput.value = savedKey;
+    }
+
     // 슬라이더 값 동기화
     videoLimitInput.addEventListener("input", (e) => {
       sliderVal.textContent = e.target.value;
@@ -619,6 +625,14 @@
       videoLimitInput.disabled = true;
       progressSection.style.display = "block";
       resultsCard.style.display = "none";
+      
+      // OpenAI 키 로컬스토리지에 저장
+      const apiKey = openaiKeyInput.value.trim();
+      if (apiKey) {
+        localStorage.setItem("openai_api_key", apiKey);
+      } else {
+        localStorage.removeItem("openai_api_key");
+      }
       
       // 상태 진행률 애니메이션 모사 (실제 작업 시 비동기로 작동하므로 완료 시 100% 채움)
       updateProgress(15, "틱톡 자막 정비 데이터 전송 중...");
