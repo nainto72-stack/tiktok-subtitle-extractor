@@ -1,0 +1,23 @@
+﻿# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+pip-log.txt
+pip-delete-this-directory.txt
+.venv/
+var/
+.env
+
+# Temp/Output
+temp_sub_*
+temp_aud_*
+output/
+videos.txt
+
+# OS
+.DS_Store
+Thumbs.db

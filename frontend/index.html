@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI 틱톡 쇼핑 쇼츠 자막 추출기</title>
+  <meta name="description" content="틱톡 쇼핑 쇼츠 영상에서 인포크링크 상품 정보를 매칭하고 자막을 자동으로 분리 추출해 주는 AI 웹 GUI 도구입니다.">
+  <!-- Google Fonts & Font Awesome Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=Noto+Sans+KR:wght@300;400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <style>
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f0c20 0%, #15102a 50%, #060210 100%);
+      --glass-bg: rgba(255, 255, 255, 0.03);
+      --glass-border: rgba(255, 255, 255, 0.08);
+      --neon-cyan: #00f2fe;
+      --neon-pink: #4facfe;
+      --neon-purple: #7f00ff;
+      --text-main: #f5f3ff;
+      --text-sub: #9ca3af;
+      --card-bg: rgba(20, 16, 35, 0.6);
+      --accent-color: #00f2fe;
+      --success-color: #10b981;
+      --warning-color: #f59e0b;
+      --error-color: #ef4444;
+      --transition-smooth: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Outfit', 'Noto Sans KR', sans-serif;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      overflow-x: hidden;
+    }
+
+    /* 배경 데코레이션 요소 */
+    .glow-circle {
+      position: absolute;
+      width: 400px;
+      height: 400px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(127, 0, 255, 0.15) 0%, rgba(0, 242, 254, 0) 70%);
+      z-index: -1;
+      filter: blur(50px);
+    }
+    .glow-circle-1 { top: -100px; left: -100px; }
+    .glow-circle-2 { bottom: -100px; right: -100px; }
+
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+      max-width: 800px;
+      z-index: 1;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      background: linear-gradient(to right, var(--neon-cyan), var(--neon-pink), var(--neon-purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+      position: relative;
+    }
+
+    .subtitle {
+      color: var(--text-sub);
+      font-size: 1rem;
+      font-weight: 300;
+    }
+
+    /* 메인 컨테이너 */
+    main {
+      width: 100%;
+      max-width: 850px;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      z-index: 1;
+    }
+
+    /* 카드 베이스 */
+    .glass-card {
+      background: var(--card-bg);
+      border: 1px solid var(--glass-border);
+      border-radius: 20px;
+      padding: 2rem;
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+      position: relative;
+    }
+
+    /* 상태 인디케이터 */
+    .status-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      color: var(--text-sub);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding-bottom: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .status-indicator {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(255, 255, 255, 0.03);
+      padding: 0.4rem 0.8rem;
+      border-radius: 30px;
+      border: 1px solid var(--glass-border);
+    }
+
+    .pulse-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--success-color);
+      box-shadow: 0 0 10px var(--success-color);
+      animation: pulse 1.8s infinite;
+    }
+
+    @keyframes pulse {
+      0% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
+      70% { transform: scale(1); box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+      100% { transform: scale(0.95); box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+    }
+
+    /* 폼 요소 스타일링 */
+    .form-group {
+      margin-bottom: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+    }
+
+    label {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    textarea, input[type="password"], input[type="number"] {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--glass-border);
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.95rem;
+      outline: none;
+      transition: var(--transition-smooth);
+    }
+
+    textarea:focus, input[type="password"]:focus, input[type="number"]:focus {
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 10px rgba(0, 242, 254, 0.2);
+    }
+
+    textarea {
+      min-height: 120px;
+      resize: vertical;
+    }
+
+    /* 비밀번호 토글 래퍼 */
+    .password-wrapper {
+      position: relative;
+    }
+
+    .password-toggle {
+      position: absolute;
+      right: 1rem;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-sub);
+      cursor: pointer;
+      transition: var(--transition-smooth);
+    }
+
+    .password-toggle:hover {
+      color: var(--neon-cyan);
+    }
+
+    /* 슬라이더 컨트롤 */
+    .slider-container {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    
+    input[type="range"] {
+      flex-grow: 1;
+      accent-color: var(--neon-cyan);
+      cursor: pointer;
+    }
+
+    .slider-val {
+      font-weight: 600;
+      color: var(--neon-cyan);
+      background: rgba(0, 242, 254, 0.1);
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+      min-width: 35px;
+      text-align: center;
+    }
+
+    /* 큰 실행 버튼 */
+    .btn-submit {
+      width: 100%;
+      background: linear-gradient(135deg, var(--neon-cyan) 0%, var(--neon-purple) 100%);
+      border: none;
+      border-radius: 12px;
+      padding: 1.1rem;
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 0.5rem;
+      transition: var(--transition-smooth);
+      box-shadow: 0 4px 15px rgba(127, 0, 255, 0.3);
+      margin-top: 1rem;
+    }
+
+    .btn-submit:hover:not(:disabled) {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(0, 242, 254, 0.4);
+    }
+
+    .btn-submit:active:not(:disabled) {
+      transform: translateY(0);
+    }
+
+    .btn-submit:disabled {
+      background: var(--glass-border);
+      color: var(--text-sub);
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* 프로그레스 바 */
+    .progress-section {
+      display: none;
+      margin-top: 1.5rem;
+    }
+
+    .progress-bar-container {
+      width: 100%;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.05);
+      border-radius: 10px;
+      overflow: hidden;
+      margin-bottom: 0.5rem;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(to right, var(--neon-cyan), var(--neon-pink));
+      border-radius: 10px;
+      transition: width 0.4s ease;
+    }
+
+    .progress-status {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.8rem;
+      color: var(--text-sub);
+    }
+
+    /* 결과 대시보드 */
+    .results-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 1.2rem;
+    }
+
+    .results-title {
+      font-size: 1.3rem;
+      font-weight: 700;
+      background: linear-gradient(to right, #ffffff, var(--text-sub));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .results-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    /* 결과 카드 */
+    .result-card {
+      background: rgba(255, 255, 255, 0.02);
+      border: 1px solid var(--glass-border);
+      border-radius: 16px;
+      padding: 1.5rem;
+      transition: var(--transition-smooth);
+    }
+
+    .result-card:hover {
+      border-color: rgba(0, 242, 254, 0.2);
+      background: rgba(255, 255, 255, 0.03);
+    }
+
+    .card-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      margin-bottom: 1rem;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+      padding-bottom: 0.8rem;
+    }
+
+    .product-info-box h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 0.3rem;
+      color: #fff;
+    }
+
+    .tag {
+      font-size: 0.75rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 30px;
+      font-weight: 600;
+    }
+
+    .tag-matched {
+      background: rgba(16, 185, 129, 0.15);
+      color: var(--success-color);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .tag-unmatched {
+      background: rgba(239, 68, 68, 0.15);
+      color: var(--error-color);
+      border: 1px solid rgba(239, 68, 68, 0.3);
+    }
+
+    .script-content {
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 8px;
+      padding: 1rem;
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: #d1d5db;
+      max-height: 150px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      margin-bottom: 1rem;
+      border: 1px solid rgba(255, 255, 255, 0.03);
+    }
+
+    .card-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.8rem;
+    }
+
+    .btn-action {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--glass-border);
+      border-radius: 8px;
+      padding: 0.5rem 1rem;
+      color: var(--text-main);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: var(--transition-smooth);
+    }
+
+    .btn-action:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: var(--neon-cyan);
+    }
+
+    .btn-action.primary {
+      background: rgba(0, 242, 254, 0.1);
+      border-color: rgba(0, 242, 254, 0.3);
+      color: var(--neon-cyan);
+    }
+
+    .btn-action.primary:hover {
+      background: rgba(0, 242, 254, 0.2);
+    }
+
+    /* 토스트 팝업 */
+    .toast {
+      position: fixed;
+      bottom: 2rem;
+      right: 2rem;
+      background: rgba(15, 12, 32, 0.95);
+      border: 1px solid var(--neon-cyan);
+      box-shadow: 0 5px 15px rgba(0, 242, 254, 0.3);
+      color: #fff;
+      padding: 0.9rem 1.5rem;
+      border-radius: 10px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      transform: translateY(100px);
+      opacity: 0;
+      transition: var(--transition-smooth);
+    }
+
+    .toast.show {
+      transform: translateY(0);
+      opacity: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 뒷배경 반짝이 데코 -->
+  <div class="glow-circle glow-circle-1" aria-hidden="true"></div>
+  <div class="glow-circle glow-circle-2" aria-hidden="true"></div>
+
+  <!-- 헤더 -->
+  <header>
+    <h1>AI 틱톡 쇼핑 쇼츠 자막 추출기</h1>
+    <p class="subtitle">틱톡 쇼츠 링크를 넣으면 인포크링크의 상품과 즉시 매칭하고 자막 대본을 정제하여 분리 저장해 줍니다.</p>
+  </header>
+
+  <!-- 메인 레이아웃 -->
+  <main>
+    
+    <!-- 입력 및 컨트롤 패널 카드 -->
+    <section class="glass-card" aria-label="추출기 옵션 및 입력">
+      
+      <!-- 백엔드 연결 상태 표시기 -->
+      <div class="status-bar">
+        <div class="status-indicator">
+          <div class="pulse-dot" id="connectionDot"></div>
+          <span id="connectionText">로컬 API 서버 연결 확인 중...</span>
+        </div>
+        <div id="productCountInfo">동기화 상품: 0개</div>
+      </div>
+
+      <!-- 틱톡 링크 입력창 -->
+      <div class="form-group">
+        <label for="tiktokUrls"><i class="fa-brands fa-tiktok" style="color: #ff0050;"></i> 틱톡 쇼츠 동영상 URL (한 줄에 하나씩)</label>
+        <textarea id="tiktokUrls" placeholder="https://www.tiktok.com/@5s_shopping/video/7668986977697484040&#10;https://www.tiktok.com/@5s_shopping/video/..."></textarea>
+      </div>
+
+      <!-- OpenAI API 키 입력창 -->
+      <div class="form-group">
+        <label for="openaiKey"><i class="fa-solid fa-key" style="color: var(--neon-cyan);"></i> OpenAI API Key (선택: 내장 자막 없는 영상 음성인식 복구용)</label>
+        <div class="password-wrapper">
+          <input type="password" id="openaiKey" placeholder="sk-...">
+          <i class="fa-solid fa-eye password-toggle" id="togglePasswordBtn"></i>
+        </div>
+      </div>
+
+      <!-- 수량 설정 슬라이더 -->
+      <div class="form-group">
+        <label for="videoLimit"><i class="fa-solid fa-sliders" style="color: var(--neon-pink);"></i> 최대 추출 비디오 수</label>
+        <div class="slider-container">
+          <input type="range" id="videoLimit" min="1" max="20" value="5">
+          <span class="slider-val" id="sliderVal">5</span>
+        </div>
+      </div>
+
+      <!-- 실행 버튼 -->
+      <button class="btn-submit" id="btnExtract" disabled>
+        <i class="fa-solid fa-wand-magic-sparkles"></i> <span>자막 추출 시작</span>
+      </button>
+
+      <!-- 프로그레스 섹션 -->
+      <div class="progress-section" id="progressSection">
+        <div class="progress-bar-container">
+          <div class="progress-bar-fill" id="progressBarFill"></div>
+        </div>
+        <div class="progress-status">
+          <span id="progressText">자막 추출 작업 준비 중...</span>
+          <span id="progressPercent">0%</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 결과 대시보드 카드 -->
+    <section class="glass-card" id="resultsCard" style="display: none;" aria-label="추출 결과 리스트">
+      <div class="results-header">
+        <h2 class="results-title">추출된 자막 결과</h2>
+        <button class="btn-action primary" id="btnDownloadAll"><i class="fa-solid fa-file-zipper"></i> 전체 자막 다운로드</button>
+      </div>
+      <div class="results-grid" id="resultsGrid">
+        <!-- 결과 카드 동적 생성 영역 -->
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 토스트 팝업 알림 -->
+  <div class="toast" id="toastBox">
+    <i class="fa-solid fa-circle-check" style="color: var(--neon-cyan);"></i>
+    <span id="toastMessage">복사되었습니다.</span>
+  </div>
+
+  <!-- 스크립트 -->
+  <script>
+    const API_BASE = "http://127.0.0.1:8000";
+    let isConnected = false;
+
+    // DOM 요소 캐시
+    const connectionDot = document.getElementById("connectionDot");
+    const connectionText = document.getElementById("connectionText");
+    const productCountInfo = document.getElementById("productCountInfo");
+    const tiktokUrlsInput = document.getElementById("tiktokUrls");
+    const openaiKeyInput = document.getElementById("openaiKey");
+    const togglePasswordBtn = document.getElementById("togglePasswordBtn");
+    const videoLimitInput = document.getElementById("videoLimit");
+    const sliderVal = document.getElementById("sliderVal");
+    const btnExtract = document.getElementById("btnExtract");
+    const progressSection = document.getElementById("progressSection");
+    const progressBarFill = document.getElementById("progressBarFill");
+    const progressText = document.getElementById("progressText");
+    const progressPercent = document.getElementById("progressPercent");
+    const resultsCard = document.getElementById("resultsCard");
+    const resultsGrid = document.getElementById("resultsGrid");
+    const toastBox = document.getElementById("toastBox");
+    const toastMessage = document.getElementById("toastMessage");
+    const btnDownloadAll = document.getElementById("btnDownloadAll");
+
+    let lastExtractionResults = [];
+
+    // 1. 페이지 로드 시 로컬 백엔드 서버 핑 체크
+    async function checkBackendConnection() {
+      try {
+        const res = await fetch(`${API_BASE}/api/products`);
+        if (res.ok) {
+          const data = await res.json();
+          isConnected = true;
+          connectionDot.style.background = "var(--success-color)";
+          connectionDot.style.boxShadow = "0 0 10px var(--success-color)";
+          connectionText.textContent = "로컬 API 서버 연결됨";
+          productCountInfo.textContent = `동기화 상품: ${data.products.length}개`;
+          btnExtract.disabled = false;
+          showToast("로컬 API 서버와 연동되었습니다!");
+        } else {
+          throw new Error("API 응답 에러");
+        }
+      } catch (err) {
+        isConnected = false;
+        connectionDot.style.background = "var(--error-color)";
+        connectionDot.style.boxShadow = "0 0 10px var(--error-color)";
+        connectionText.textContent = "로컬 API 서버 연결 실패 (포트 8000)";
+        productCountInfo.textContent = "연결을 대기 중...";
+        btnExtract.disabled = true;
+      }
+    }
+
+    // 초기 연결 검사 수행
+    checkBackendConnection();
+    // 5초 주기로 서버 연결 감시
+    setInterval(checkBackendConnection, 5000);
+
+    // 슬라이더 값 동기화
+    videoLimitInput.addEventListener("input", (e) => {
+      sliderVal.textContent = e.target.value;
+    });
+
+    // 비밀번호 보이기/숨기기 토글
+    togglePasswordBtn.addEventListener("click", () => {
+      const type = openaiKeyInput.getAttribute("type") === "password" ? "text" : "password";
+      openaiKeyInput.setAttribute("type", type);
+      togglePasswordBtn.classList.toggle("fa-eye");
+      togglePasswordBtn.classList.toggle("fa-eye-slash");
+    });
+
+    // 2. 자막 추출 작업 시작
+    btnExtract.addEventListener("click", async () => {
+      const rawUrls = tiktokUrlsInput.value.trim();
+      if (!rawUrls) {
+        showToast("추출할 틱톡 동영상 URL을 입력해 주세요.", "warning");
+        return;
+      }
+
+      const urls = rawUrls.split("\n").map(u => u.trim()).filter(Boolean);
+      if (urls.length === 0) {
+        showToast("올바른 링크 형식이 아닙니다.", "warning");
+        return;
+      }
+
+      // UI 락 및 프로그레스 활성화
+      btnExtract.disabled = true;
+      tiktokUrlsInput.disabled = true;
+      openaiKeyInput.disabled = true;
+      videoLimitInput.disabled = true;
+      progressSection.style.display = "block";
+      resultsCard.style.display = "none";
+      
+      // 상태 진행률 애니메이션 모사 (실제 작업 시 비동기로 작동하므로 완료 시 100% 채움)
+      updateProgress(15, "틱톡 자막 정비 데이터 전송 중...");
+
+      try {
+        const payload = {
+          urls: urls,
+          openai_key: openaiKeyInput.value.trim() || null,
+          limit: parseInt(videoLimitInput.value)
+        };
+
+        updateProgress(45, "틱톡 동영상 분석 및 자막 다운로드 중... (10~30초 소요)");
+
+        const res = await fetch(`${API_BASE}/api/extract`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (!res.ok) {
+          throw new Error("서버에서 오류를 반환했습니다.");
+        }
+
+        const data = await res.json();
+        updateProgress(90, "추출 자막 및 인포크 상품 매칭 정제 중...");
+
+        lastExtractionResults = data.results || [];
+        renderResults(lastExtractionResults);
+        
+        updateProgress(100, "자막 추출 작업 완료!");
+        showToast("자막 추출이 성공적으로 완료되었습니다!");
+      } catch (err) {
+        showToast("자막 추출 실행 중 에러가 발생했습니다.", "error");
+        updateProgress(0, "오류가 발생하여 중단되었습니다.");
+      } finally {
+        // UI 잠금 해제
+        btnExtract.disabled = false;
+        tiktokUrlsInput.disabled = false;
+        openaiKeyInput.disabled = false;
+        videoLimitInput.disabled = false;
+      }
+    });
+
+    // 프로그레스 바 상태 업데이트 함수
+    function updateProgress(percent, text) {
+      progressBarFill.style.width = `${percent}%`;
+      progressText.textContent = text;
+      progressPercent.textContent = `${percent}%`;
+    }
+
+    // 3. 자막 결과 카드 생성
+    function renderResults(results) {
+      resultsGrid.innerHTML = "";
+      if (results.length === 0) {
+        resultsCard.style.display = "none";
+        return;
+      }
+
+      results.forEach((item, idx) => {
+        const card = document.createElement("div");
+        card.className = "result-card";
+        
+        const videoId = item.url.split("/video/")[1] || `video_${idx+1}`;
+        const hasMatched = item.matched;
+        
+        // 카드 레이아웃 구성
+        card.innerHTML = `
+          <div class="card-meta">
+            <div class="product-info-box">
+              <h3>${hasMatched ? item.product_title : `미매칭 비디오 #${idx+1}`}</h3>
+              <div style="font-size: 0.8rem; color: var(--text-sub); margin-top: 0.2rem;">
+                <a href="${item.url}" target="_blank" style="color: var(--neon-pink); text-decoration: none;"><i class="fa-brands fa-tiktok"></i> 틱톡 영상 링크</a>
+              </div>
+            </div>
+            <span class="tag ${hasMatched ? 'tag-matched' : 'tag-unmatched'}">
+              ${hasMatched ? `<i class="fa-solid fa-check-double"></i> 상품매칭 완료` : `<i class="fa-solid fa-triangle-exclamation"></i> 매칭 실패`}
+            </span>
+          </div>
+          <div class="script-content" id="script_${idx}">${item.script || "(추출된 자막 텍스트가 없습니다. 음성이 없거나 OpenAI API키를 입력하고 다시 시도하세요.)"}</div>
+          <div class="card-actions">
+            ${hasMatched ? `<button class="btn-action primary" onclick="window.open('${item.product_url}', '_blank')"><i class="fa-solid fa-shopping-bag"></i> 쇼핑몰 상품 보기</button>` : ''}
+            <button class="btn-action" onclick="copyText('script_${idx}')"><i class="fa-regular fa-copy"></i> 자막 복사</button>
+            <button class="btn-action" onclick="downloadTxt('${hasMatched ? item.product_num + '_' + item.product_title : 'unmatched_' + videoId}', 'script_${idx}')"><i class="fa-solid fa-arrow-down-long"></i> TXT 다운로드</button>
+          </div>
+        `;
+        resultsGrid.appendChild(card);
+      });
+
+      resultsCard.style.display = "block";
+    }
+
+    // 4. 자막 텍스트 복사 유틸
+    function copyText(elementId) {
+      const text = document.getElementById(elementId).textContent;
+      navigator.clipboard.writeText(text).then(() => {
+        showToast("자막이 클립보드에 복사되었습니다!");
+      }).catch(() => {
+        showToast("복사 실패", "error");
+      });
+    }
+
+    // 5. 개별 자막 TXT 다운로드 유틸
+    function downloadTxt(filename, elementId) {
+      const text = document.getElementById(elementId).textContent;
+      const element = document.createElement("a");
+      const file = new Blob([text], {type: 'text/plain; charset=utf-8'});
+      element.href = URL.createObjectURL(file);
+      
+      // 파일명 내 불필요 특수문자 제거
+      const safeFilename = filename.replace(/[\\/*?:"<>|]/g, "") + ".txt";
+      element.download = safeFilename;
+      document.body.appendChild(element);
+      element.click();
+      document.body.removeChild(element);
+      showToast(`${safeFilename} 파일 다운로드 완료!`);
+    }
+
+    // 6. 전체 결과를 한 번에 다운로드
+    btnDownloadAll.addEventListener("click", () => {
+      if (lastExtractionResults.length === 0) return;
+      
+      lastExtractionResults.forEach((item, idx) => {
+        const videoId = item.url.split("/video/")[1] || `video_${idx+1}`;
+        const hasMatched = item.matched;
+        const filename = hasMatched ? `${item.product_num}_${item.product_title}` : `unmatched_${videoId}`;
+        const content = item.script || "";
+        
+        if (content.trim()) {
+          const element = document.createElement("a");
+          const file = new Blob([content], {type: 'text/plain; charset=utf-8'});
+          element.href = URL.createObjectURL(file);
+          element.download = filename.replace(/[\\/*?:"<>|]/g, "") + ".txt";
+          document.body.appendChild(element);
+          element.click();
+          document.body.removeChild(element);
+        }
+      });
+      showToast("모든 자막 텍스트 파일이 순차적으로 저장되었습니다!");
+    });
+
+    // 7. 토스트 알림 팝업 함수
+    function showToast(message, type = "success") {
+      toastMessage.textContent = message;
+      const icon = toastBox.querySelector("i");
+      
+      if (type === "success") {
+        icon.className = "fa-solid fa-circle-check";
+        icon.style.color = "var(--success-color)";
+        toastBox.style.borderColor = "var(--success-color)";
+      } else if (type === "warning") {
+        icon.className = "fa-solid fa-circle-exclamation";
+        icon.style.color = "var(--warning-color)";
+        toastBox.style.borderColor = "var(--warning-color)";
+      } else {
+        icon.className = "fa-solid fa-triangle-exclamation";
+        icon.style.color = "var(--error-color)";
+        toastBox.style.borderColor = "var(--error-color)";
+      }
+
+      toastBox.classList.add("show");
+      setTimeout(() => {
+        toastBox.classList.remove("show");
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
